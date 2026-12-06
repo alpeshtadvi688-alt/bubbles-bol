@@ -1,0 +1,16 @@
+{
+  "name": "bubbles-bol",
+  "version": "1.0.0",
+  "description": "Bubbles Bol Game",
+  "scripts": {
+    "build": "echo 'Static offline web build ready'"
+  },
+  "dependencies": {
+    "@capacitor-community/admob": "^6.0.0",
+    "@capacitor/android": "^6.0.0",
+    "@capacitor/core": "^6.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.0.0"
+  }
+}
