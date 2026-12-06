@@ -1,0 +1,8 @@
+{
+  "appId": "com.bubblesbol.game",
+  "appName": "Bubbles Bol",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}
