@@ -1,4 +1,4 @@
-name: Build Android AAB and APK
+name: Build Signed Android AAB and APK
 
 on:
   workflow_dispatch:
@@ -50,14 +50,40 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug bundleRelease
 
+      - name: Generate Keystore and Sign AAB
+        run: |
+          keytool -genkeypair -v \
+            -keystore bubbles-bol-keystore.jks \
+            -alias bubblesbol \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass "BubblesBol@2026" \
+            -keypass "BubblesBol@2026" \
+            -dname "CN=Alpesh Tadvi, O=Bubbles Bol, C=IN"
+
+          jarsigner -verbose -sigalg SHA256withRSA -digestalg SHA-256 \
+            -keystore bubbles-bol-keystore.jks \
+            -storepass "BubblesBol@2026" \
+            -keypass "BubblesBol@2026" \
+            -signedjar android/app/build/outputs/bundle/release/bubbles-bol-signed.aab \
+            android/app/build/outputs/bundle/release/app-release.aab \
+            bubblesbol
+
+          jarsigner -verify android/app/build/outputs/bundle/release/bubbles-bol-signed.aab
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: bubble-shooter-apk
+          name: bubbles-bol-apk
           path: android/app/build/outputs/apk/debug/*.apk
 
-      - name: Upload AAB for Play Store
+      - name: Upload Signed AAB for Play Store
         uses: actions/upload-artifact@v4
         with:
-          name: bubble-shooter-aab
-          path: android/app/build/outputs/bundle/release/*.aab
+          name: bubbles-bol-signed-aab
+          path: android/app/build/outputs/bundle/release/bubbles-bol-signed.aab
+
+      - name: Upload Keystore Backup
+        uses: actions/upload-artifact@v4
+        with:
+          name: bubbles-bol-keystore
+          path: bubbles-bol-keystore.jks
