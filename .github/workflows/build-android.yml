@@ -37,6 +37,7 @@ jobs:
           p = '$MANIFEST'
           s = open(p).read()
           if 'com.google.android.gms.ads.APPLICATION_ID' not in s:
+              s = s.replace('<application', '<application\n        ', 1)
               s = s.replace('</application>', '    $META\n    </application>', 1)
               open(p, 'w').write(s)
           "
@@ -44,46 +45,61 @@ jobs:
       - name: Sync Capacitor
         run: npx cap sync android
 
-      - name: Build Debug APK and Release AAB
+      - name: Build Release APK and AAB
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug bundleRelease
+          ./gradlew assembleRelease bundleRelease
 
-      - name: Generate Keystore and Sign AAB
+      - name: Generate Keystore and Sign APK & AAB
         run: |
-          keytool -genkeypair -v \
+          keytool -genkey -v \
             -keystore bubbles-bol-keystore.jks \
             -alias bubblesbol \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -storepass "BubblesBol@2026" \
-            -keypass "BubblesBol@2026" \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storepass BubblesBol@2026 \
+            -keypass BubblesBol@2026 \
             -dname "CN=Alpesh Tadvi, O=Bubbles Bol, C=IN"
 
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          "$BUILD_TOOLS"/zipalign -p -f -v 4 \
+            android/app/build/outputs/apk/release/app-release-unsigned.apk \
+            android/app/build/outputs/apk/release/app-release-aligned.apk
+
+          "$BUILD_TOOLS"/apksigner sign \
+            --ks bubbles-bol-keystore.jks \
+            --ks-key-alias bubblesbol \
+            --ks-pass pass:BubblesBol@2026 \
+            --key-pass pass:BubblesBol@2026 \
+            --out android/app/build/outputs/apk/release/bubbles-bol-release.apk \
+            android/app/build/outputs/apk/release/app-release-aligned.apk
+
+          "$BUILD_TOOLS"/apksigner verify android/app/build/outputs/apk/release/bubbles-bol-release.apk
+
+          cp android/app/build/outputs/bundle/release/app-release.aab android/app/build/outputs/bundle/release/bubbles-bol-signed.aab
           jarsigner -verbose -sigalg SHA256withRSA -digestalg SHA-256 \
             -keystore bubbles-bol-keystore.jks \
-            -storepass "BubblesBol@2026" \
-            -keypass "BubblesBol@2026" \
-            -signedjar android/app/build/outputs/bundle/release/bubbles-bol-signed.aab \
-            android/app/build/outputs/bundle/release/app-release.aab \
+            -storepass BubblesBol@2026 \
+            -keypass BubblesBol@2026 \
+            android/app/build/outputs/bundle/release/bubbles-bol-signed.aab \
             bubblesbol
 
-          jarsigner -verify android/app/build/outputs/bundle/release/bubbles-bol-signed.aab
-
-      - name: Upload APK
+      - name: Upload Signed APK
         uses: actions/upload-artifact@v4
         with:
           name: bubbles-bol-apk
-          path: android/app/build/outputs/apk/debug/*.apk
+          path: android/app/build/outputs/apk/release/bubbles-bol-release.apk
+
+      - name: Upload Keystore
+        uses: actions/upload-artifact@v4
+        with:
+          name: bubbles-bol-keystore
+          path: bubbles-bol-keystore.jks
 
       - name: Upload Signed AAB for Play Store
         uses: actions/upload-artifact@v4
         with:
           name: bubbles-bol-signed-aab
           path: android/app/build/outputs/bundle/release/bubbles-bol-signed.aab
-
-      - name: Upload Keystore Backup
-        uses: actions/upload-artifact@v4
-        with:
-          name: bubbles-bol-keystore
-          path: bubbles-bol-keystore.jks
